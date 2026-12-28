@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../models/transaction_model.dart';
 import '../ui.dart';
+import 'statistics.dart';
 import 'summary.dart';
 import 'transaction_form.dart';
 
@@ -16,6 +17,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final box = Hive.box<TransactionModel>('transactions_box');
   bool hidden = false;
+  int page = 0;
+
+  void navigate(int index) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => page = index);
+  }
+
   bool? filter;
   String query = '';
   final search = TextEditingController();
@@ -116,7 +124,25 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                if (wide) button,
+                if (wide) ...[
+                  for (final item in ['Beranda', 'Statistik'].indexed)
+                    TextButton(
+                      onPressed: () => navigate(item.$1),
+                      style: TextButton.styleFrom(
+                        backgroundColor: page == item.$1
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : null,
+                      ),
+                      child: Text(item.$2),
+                    ),
+                  const SizedBox(width: 24),
+                  button,
+                ] else
+                  IconButton.filled(
+                    onPressed: add,
+                    tooltip: 'Catat transaksi',
+                    icon: const Icon(Icons.add),
+                  ),
               ],
             ),
           ),
@@ -124,253 +150,297 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: wide
           ? null
-          : SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: button,
-              ),
+          : NavigationBar(
+              selectedIndex: page,
+              onDestinationSelected: navigate,
+              height: 68,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Beranda',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.bar_chart_rounded),
+                  label: 'Statistik',
+                ),
+              ],
             ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
-            child: ValueListenableBuilder(
-              valueListenable: box.listenable(),
-              builder: (context, box, _) {
-                double income = 0, expense = 0;
-                final matches = <TransactionModel>[];
-                for (final tx in box.values) {
-                  if (tx.isExpense) {
-                    expense += tx.amount;
-                  } else {
-                    income += tx.amount;
-                  }
-                  if ((filter == null || filter == tx.isExpense) &&
-                      tx.title.toLowerCase().contains(query)) {
-                    matches.add(tx);
-                  }
-                }
-                final field = TextField(
-                  controller: search,
-                  onChanged: (v) =>
-                      setState(() => query = v.trim().toLowerCase()),
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    hintText: 'Cari transaksi',
-                    filled: true,
-                    fillColor: Colors.white,
-                    isDense: true,
-                    suffixIcon: search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Hapus pencarian',
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              search.clear();
-                              setState(() => query = '');
-                            },
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: page == 1
+                  ? Statistics(
+                      box: box,
+                      hidden: hidden,
+                      toggle: () => setState(() => hidden = !hidden),
+                    )
+                  : ValueListenableBuilder(
+                      valueListenable: box.listenable(),
+                      builder: (context, box, _) {
+                        double income = 0, expense = 0;
+                        final matches = <TransactionModel>[];
+                        for (final tx in box.values) {
+                          if (tx.isExpense) {
+                            expense += tx.amount;
+                          } else {
+                            income += tx.amount;
+                          }
+                          if ((filter == null || filter == tx.isExpense) &&
+                              tx.title.toLowerCase().contains(query)) {
+                            matches.add(tx);
+                          }
+                        }
+                        final field = TextField(
+                          controller: search,
+                          onChanged: (v) =>
+                              setState(() => query = v.trim().toLowerCase()),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search),
+                            hintText: 'Cari transaksi',
+                            filled: true,
+                            fillColor: Colors.white,
+                            isDense: true,
+                            suffixIcon: search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Hapus pencarian',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () {
+                                      search.clear();
+                                      setState(() => query = '');
+                                    },
+                                  ),
                           ),
-                  ),
-                );
-                const title = Text(
-                  'Riwayat transaksi',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -.5,
-                  ),
-                );
-                return CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.symmetric(horizontal: wide ? 20 : 16),
-                      sliver: SliverList.builder(
-                        itemCount: matches.isEmpty ? 2 : matches.length + 1,
-                        itemBuilder: (ctx, index) {
-                          if (index == 0) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(height: wide ? 32 : 18),
-                                Summary(
-                                  income: income,
-                                  expense: expense,
-                                  hidden: hidden,
-                                  toggle: () =>
-                                      setState(() => hidden = !hidden),
-                                ),
-                                const SizedBox(height: 28),
-                                if (wide)
-                                  Row(
-                                    children: [
-                                      const Expanded(child: title),
-                                      SizedBox(width: 300, child: field),
-                                    ],
-                                  )
-                                else ...[
-                                  title,
-                                  const SizedBox(height: 14),
-                                  field,
-                                ],
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  children: [
-                                    for (final entry in const <bool?, String>{
-                                      null: 'Semua',
-                                      false: 'Pemasukan',
-                                      true: 'Pengeluaran',
-                                    }.entries)
-                                      ChoiceChip(
-                                        showCheckmark: false,
-                                        selected: filter == entry.key,
-                                        label: Text(entry.value),
-                                        selectedColor: green,
-                                        labelStyle: TextStyle(
-                                          color: filter == entry.key
-                                              ? Colors.white
-                                              : ink,
+                        );
+                        const title = Text(
+                          'Riwayat transaksi',
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: -.5,
+                          ),
+                        );
+                        return CustomScrollView(
+                          key: const PageStorageKey('beranda'),
+                          slivers: [
+                            SliverPadding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: wide ? 20 : 16,
+                              ),
+                              sliver: SliverList.builder(
+                                itemCount: matches.isEmpty
+                                    ? 2
+                                    : matches.length + 1,
+                                itemBuilder: (ctx, index) {
+                                  if (index == 0) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        SizedBox(height: wide ? 32 : 18),
+                                        Summary(
+                                          income: income,
+                                          expense: expense,
+                                          hidden: hidden,
+                                          toggle: () =>
+                                              setState(() => hidden = !hidden),
                                         ),
-                                        side: const BorderSide(color: line),
-                                        shape: const StadiumBorder(),
-                                        onSelected: (_) =>
-                                            setState(() => filter = entry.key),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                              ],
-                            );
-                          }
-                          if (matches.isEmpty) {
-                            return Container(
-                              decoration: panel,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 34,
-                              ),
-                              child: Column(
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor: const Color(0xffe2f6ee),
-                                    radius: 30,
-                                    child: Icon(
-                                      box.isEmpty
-                                          ? Icons
-                                                .account_balance_wallet_outlined
-                                          : Icons.search_off,
-                                      color: green,
-                                      size: 30,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Text(
-                                    box.isEmpty
-                                        ? 'Belum ada transaksi'
-                                        : 'Transaksi tidak ditemukan',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    box.isEmpty
-                                        ? 'Pilih “Catat transaksi” untuk mulai mencatat keuanganmu.'
-                                        : 'Coba kata kunci atau filter lain.',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(color: muted),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }
-                          final tx = matches[matches.length - index];
-                          final details = Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                tx.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              Text(
-                                DateFormat.yMMMd('id_ID').format(tx.date),
-                                style: const TextStyle(
-                                  color: muted,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          );
-                          final amount = FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${tx.isExpense ? '−' : '+'} ${money(tx.amount, hidden)}',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: tx.isExpense ? coral : green,
-                              ),
-                            ),
-                          );
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            decoration: panel,
-                            padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
-                            child: Row(
-                              children: [
-                                FlowIcon(tx.isExpense),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: wide
-                                      ? Row(
-                                          children: [
-                                            Expanded(child: details),
-                                            Flexible(
-                                              child: Align(
-                                                alignment:
-                                                    Alignment.centerRight,
-                                                child: amount,
+                                        const SizedBox(height: 28),
+                                        if (wide)
+                                          Row(
+                                            children: [
+                                              const Expanded(child: title),
+                                              SizedBox(
+                                                width: 300,
+                                                child: field,
                                               ),
-                                            ),
-                                          ],
-                                        )
-                                      : Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
+                                            ],
+                                          )
+                                        else ...[
+                                          title,
+                                          const SizedBox(height: 14),
+                                          field,
+                                        ],
+                                        const SizedBox(height: 10),
+                                        Wrap(
+                                          spacing: 8,
                                           children: [
-                                            details,
-                                            const SizedBox(height: 4),
-                                            amount,
+                                            for (final entry
+                                                in const <bool?, String>{
+                                                  null: 'Semua',
+                                                  false: 'Pemasukan',
+                                                  true: 'Pengeluaran',
+                                                }.entries)
+                                              ChoiceChip(
+                                                showCheckmark: false,
+                                                selected: filter == entry.key,
+                                                label: Text(entry.value),
+                                                selectedColor: green,
+                                                labelStyle: TextStyle(
+                                                  color: filter == entry.key
+                                                      ? Colors.white
+                                                      : ink,
+                                                ),
+                                                side: const BorderSide(
+                                                  color: line,
+                                                ),
+                                                shape: const StadiumBorder(),
+                                                onSelected: (_) => setState(
+                                                  () => filter = entry.key,
+                                                ),
+                                              ),
                                           ],
                                         ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Hapus transaksi',
-                                  onPressed: () => remove(tx),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: muted,
-                                    size: 21,
-                                  ),
-                                ),
-                              ],
+                                        const SizedBox(height: 12),
+                                      ],
+                                    );
+                                  }
+                                  if (matches.isEmpty) {
+                                    return Container(
+                                      decoration: panel,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 34,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          CircleAvatar(
+                                            backgroundColor: const Color(
+                                              0xffe2f6ee,
+                                            ),
+                                            radius: 30,
+                                            child: Icon(
+                                              box.isEmpty
+                                                  ? Icons
+                                                        .account_balance_wallet_outlined
+                                                  : Icons.search_off,
+                                              color: green,
+                                              size: 30,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          Text(
+                                            box.isEmpty
+                                                ? 'Belum ada transaksi'
+                                                : 'Transaksi tidak ditemukan',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            box.isEmpty
+                                                ? 'Pilih “Catat transaksi” untuk mulai mencatat keuanganmu.'
+                                                : 'Coba kata kunci atau filter lain.',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              color: muted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }
+                                  final tx = matches[matches.length - index];
+                                  final details = Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tx.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                      Text(
+                                        DateFormat.yMMMd('id_ID')
+                                            .format(tx.date),
+                                        style: const TextStyle(
+                                          color: muted,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                  final amount = FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${tx.isExpense ? '−' : '+'} ${money(tx.amount, hidden)}',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: tx.isExpense ? coral : green,
+                                      ),
+                                    ),
+                                  );
+                                  return Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    decoration: panel,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      14,
+                                      4,
+                                      14,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        FlowIcon(tx.isExpense),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: wide
+                                              ? Row(
+                                                  children: [
+                                                    Expanded(child: details),
+                                                    Flexible(
+                                                      child: Align(
+                                                        alignment: Alignment
+                                                            .centerRight,
+                                                        child: amount,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                )
+                                              : Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    details,
+                                                    const SizedBox(height: 4),
+                                                    amount,
+                                                  ],
+                                                ),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Hapus transaksi',
+                                          onPressed: () => remove(tx),
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            color: muted,
+                                            size: 21,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
-                          );
-                        },
-                      ),
+                            const SliverToBoxAdapter(
+                              child: SizedBox(height: 32),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 32)),
-                  ],
-                );
-              },
             ),
           ),
         ),

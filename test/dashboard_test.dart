@@ -41,6 +41,16 @@ void main() {
       await tester.tap(find.byTooltip('Sembunyikan nominal'));
       await tester.pumpAndSettle();
       expect(find.textContaining('100.000'), findsNothing);
+      await tester.tap(find.text('Statistik'));
+      await tester.pumpAndSettle();
+      expect(find.text('Arus kas'), findsOneWidget);
+      expect(find.text('Rp ••••••'), findsNWidgets(3));
+      await tester.tap(find.byTooltip('Bulan sebelumnya'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Bulan berikutnya'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beranda'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Tampilkan nominal'));
       await tester.tap(find.widgetWithText(ChoiceChip, 'Pengeluaran'));
       await tester.pumpAndSettle();
