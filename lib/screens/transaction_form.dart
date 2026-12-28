@@ -6,7 +6,8 @@ import '../models/transaction_model.dart';
 import '../ui.dart';
 
 class TransactionForm extends StatefulWidget {
-  const TransactionForm({super.key, required this.box});
+  const TransactionForm({super.key, required this.box, this.original});
+  final TransactionModel? original;
   final Box<TransactionModel> box;
   @override
   State<TransactionForm> createState() => _TransactionFormState();
@@ -17,6 +18,17 @@ class _TransactionFormState extends State<TransactionForm> {
   final title = TextEditingController(), amount = TextEditingController();
   bool expense = true, saving = false, failed = false;
   String category = 'Lainnya';
+
+  @override
+  void initState() {
+    super.initState();
+    final tx = widget.original;
+    if (tx == null) return;
+    title.text = tx.title;
+    amount.text = tx.amount.toStringAsFixed(0);
+    expense = tx.isExpense;
+    category = tx.category;
+  }
 
   @override
   void dispose() {
@@ -33,16 +45,24 @@ class _TransactionFormState extends State<TransactionForm> {
     });
     final now = DateTime.now();
     try {
-      await widget.box.add(
-        TransactionModel(
-          id: now.toString(),
-          title: title.text.trim(),
-          amount: double.parse(amount.text.replaceAll('.', '')),
-          date: now,
-          isExpense: expense,
-          category: category,
-        ),
+      final original = widget.original;
+      final tx = TransactionModel(
+        id: original?.id ?? now.toString(),
+        title: title.text.trim(),
+        amount:
+            original != null &&
+                amount.text == original.amount.toStringAsFixed(0)
+            ? original.amount
+            : double.parse(amount.text.replaceAll('.', '')),
+        date: original?.date ?? now,
+        isExpense: expense,
+        category: category,
       );
+      if (original == null) {
+        await widget.box.add(tx);
+      } else {
+        await widget.box.put(original.key, tx);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted) {
@@ -71,10 +91,15 @@ class _TransactionFormState extends State<TransactionForm> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Catat transaksi',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 21),
+                    widget.original == null
+                        ? 'Catat transaksi'
+                        : 'Edit transaksi',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 21,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -159,7 +184,13 @@ class _TransactionFormState extends State<TransactionForm> {
             const SizedBox(height: 24),
             FilledButton(
               onPressed: saving ? null : save,
-              child: Text(saving ? 'Menyimpan…' : 'Simpan transaksi'),
+              child: Text(
+                saving
+                    ? 'Menyimpan…'
+                    : widget.original == null
+                    ? 'Simpan transaksi'
+                    : 'Simpan perubahan',
+              ),
             ),
           ],
         ),

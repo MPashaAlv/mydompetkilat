@@ -34,15 +34,15 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> add() async {
+  Future<void> add([TransactionModel? original]) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 520),
-      builder: (_) => TransactionForm(box: box),
+      builder: (_) => TransactionForm(box: box, original: original),
     );
-    if (saved == true && mounted) {
+    if (saved == true && mounted && original == null) {
       search.clear();
       setState(() {
         filter = null;
@@ -440,14 +440,22 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   ],
                                                 ),
                                         ),
-                                        IconButton(
-                                          tooltip: 'Hapus transaksi',
-                                          onPressed: () => remove(tx),
-                                          icon: Icon(
-                                            Icons.delete_outline,
-                                            color: muted,
-                                            size: 21,
-                                          ),
+                                        PopupMenuButton<String>(
+                                          tooltip: 'Opsi ${tx.title}',
+                                          onSelected: (action) =>
+                                              action == 'edit'
+                                              ? add(tx)
+                                              : remove(tx),
+                                          itemBuilder: (_) => const [
+                                            PopupMenuItem(
+                                              value: 'edit',
+                                              child: Text('Edit transaksi'),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'delete',
+                                              child: Text('Hapus transaksi'),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),

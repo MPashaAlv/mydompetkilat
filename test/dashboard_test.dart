@@ -102,6 +102,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rp 75.000'), findsOneWidget);
     expect(box.values.last.category, 'Makanan');
+    final id = box.values.last.id;
+    await tester.tap(find.byTooltip('Opsi Makan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit transaksi'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '30.000');
+    await tester.tap(find.text('Simpan perubahan'));
+    await tester.pumpAndSettle();
+    expect(box.length, 2);
+    expect(box.values.last.id, id);
+    expect(find.text('Rp 70.000'), findsOneWidget);
     await tester.tap(find.text('Statistik'));
     await tester.pumpAndSettle();
     expect(find.text('Tren 6 bulan'), findsOneWidget);
