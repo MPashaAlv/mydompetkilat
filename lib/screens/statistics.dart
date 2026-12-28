@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../models/transaction_model.dart';
 import '../ui.dart';
+import 'cash_chart.dart';
 
 class Statistics extends StatefulWidget {
   const Statistics({
@@ -30,17 +31,8 @@ class _StatisticsState extends State<Statistics> {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: widget.box.listenable(),
     builder: (context, box, _) {
-      double income = 0, expense = 0;
-      int count = 0;
-      for (final tx in box.values) {
-        if (!DateUtils.isSameMonth(tx.date, month)) continue;
-        count++;
-        if (tx.isExpense) {
-          expense += tx.amount;
-        } else {
-          income += tx.amount;
-        }
-      }
+      final series = monthlyFlows(box.values, month);
+      final MonthlyFlow(:income, :expense, :count) = series.last;
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -143,6 +135,10 @@ class _StatisticsState extends State<Statistics> {
               ],
             ),
           ),
+          if (!widget.hidden) ...[
+            const SizedBox(height: 16),
+            CashChart(series: series),
+          ],
         ],
       );
     },
