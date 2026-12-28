@@ -66,7 +66,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: coral)),
+            child: Text(
+              'Hapus',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+            ),
           ),
         ],
       ),
@@ -86,6 +89,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 720;
+    final colors = Theme.of(context).colorScheme;
+    final muted = colors.onSurfaceVariant;
+    final dark = colors.brightness == Brightness.dark;
     final button = FilledButton.icon(
       onPressed: add,
       icon: const Icon(Icons.add),
@@ -116,13 +122,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(width: 10),
                 const Expanded(
-                  child: Text(
-                    'DompetKilat',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -.7,
+                  child: FittedBox(
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'DompetKilat',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.7,
+                      ),
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: dark ? 'Mode terang' : 'Mode gelap',
+                  icon: Icon(
+                    dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                  ),
+                  onPressed: () =>
+                      Hive.box<bool>('appearance').put('dark', !dark),
                 ),
                 if (wide) ...[
                   for (final item in ['Beranda', 'Statistik'].indexed)
@@ -202,7 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             prefixIcon: const Icon(Icons.search),
                             hintText: 'Cari transaksi',
                             filled: true,
-                            fillColor: Colors.white,
+                            fillColor: colors.surface,
                             isDense: true,
                             suffixIcon: search.text.isEmpty
                                 ? null
@@ -283,10 +301,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 labelStyle: TextStyle(
                                                   color: filter == entry.key
                                                       ? Colors.white
-                                                      : ink,
+                                                      : colors.onSurface,
                                                 ),
-                                                side: const BorderSide(
-                                                  color: line,
+                                                side: BorderSide(
+                                                  color: Theme.of(context)
+                                                      .dividerColor,
                                                 ),
                                                 shape: const StadiumBorder(),
                                                 onSelected: (_) => setState(
@@ -301,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   }
                                   if (matches.isEmpty) {
                                     return Container(
-                                      decoration: panel,
+                                      decoration: panel(context),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 20,
                                         vertical: 34,
@@ -339,9 +358,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 ? 'Pilih “Catat transaksi” untuk mulai mencatat keuanganmu.'
                                                 : 'Coba kata kunci atau filter lain.',
                                             textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              color: muted,
-                                            ),
+                                            style: TextStyle(color: muted),
                                           ),
                                         ],
                                       ),
@@ -364,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       Text(
                                         DateFormat.yMMMd('id_ID')
                                             .format(tx.date),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: muted,
                                           fontSize: 13,
                                         ),
@@ -378,13 +395,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
-                                        color: tx.isExpense ? coral : green,
+                                        color: tx.isExpense
+                                            ? colors.error
+                                            : colors.primary,
                                       ),
                                     ),
                                   );
                                   return Container(
                                     margin: const EdgeInsets.only(bottom: 8),
-                                    decoration: panel,
+                                    decoration: panel(context),
                                     padding: const EdgeInsets.fromLTRB(
                                       16,
                                       14,
@@ -422,7 +441,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         IconButton(
                                           tooltip: 'Hapus transaksi',
                                           onPressed: () => remove(tx),
-                                          icon: const Icon(
+                                          icon: Icon(
                                             Icons.delete_outline,
                                             color: muted,
                                             size: 21,

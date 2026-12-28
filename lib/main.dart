@@ -11,6 +11,7 @@ Future<void> main() async {
   await Hive.initFlutter();
   Hive.registerAdapter(TransactionModelAdapter());
   await Hive.openBox<TransactionModel>('transactions_box');
+  await Hive.openBox<bool>('appearance');
   runApp(const MyApp());
 }
 
@@ -18,13 +19,22 @@ class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'DompetKilat',
-    debugShowCheckedModeBanner: false,
-    locale: const Locale('id', 'ID'),
-    supportedLocales: const [Locale('id', 'ID')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: appTheme,
-    home: const HomeScreen(),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: Hive.box<bool>('appearance').listenable(),
+    builder: (context, settings, _) => MaterialApp(
+      title: 'DompetKilat',
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('id', 'ID'),
+      supportedLocales: const [Locale('id', 'ID')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: switch (settings.get('dark')) {
+        true => ThemeMode.dark,
+        false => ThemeMode.light,
+        null => ThemeMode.system,
+      },
+      home: const HomeScreen(),
+    ),
   );
 }

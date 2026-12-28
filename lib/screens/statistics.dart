@@ -59,7 +59,7 @@ class _StatisticsState extends State<Statistics> {
           ),
           const SizedBox(height: 12),
           Container(
-            decoration: panel,
+            decoration: panel(context),
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [

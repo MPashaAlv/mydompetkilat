@@ -47,7 +47,7 @@ class CashChart extends StatelessWidget {
     );
     final colors = Theme.of(context).colorScheme;
     return Container(
-      decoration: panel,
+      decoration: panel(context),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

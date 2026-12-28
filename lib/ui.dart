@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 const green = Color(0xff006c55);
 const ink = Color(0xff142f2a);
-const muted = Color(0xff526c65);
 const line = Color(0xffdfe9e5);
 const coral = Color(0xffba4434);
 final rupiah = NumberFormat.currency(
@@ -13,35 +12,44 @@ final rupiah = NumberFormat.currency(
 );
 String money(num amount, bool hidden) =>
     hidden ? 'Rp ••••••' : rupiah.format(amount);
-final panel = BoxDecoration(
-  color: Colors.white,
+BoxDecoration panel(BuildContext context) => BoxDecoration(
+  color: Theme.of(context).colorScheme.surface,
   borderRadius: BorderRadius.circular(20),
-  border: Border.all(color: line),
+  border: Border.all(color: Theme.of(context).dividerColor),
 );
-final appTheme = ThemeData(
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: green,
-    primary: green,
-    surface: Colors.white,
-    onSurface: ink,
-  ),
-  scaffoldBackgroundColor: const Color(0xfff4f7f6),
-  dividerColor: line,
-  filledButtonTheme: FilledButtonThemeData(
-    style: FilledButton.styleFrom(
-      minimumSize: const Size(48, 50),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+final lightTheme = buildTheme(false);
+final darkTheme = buildTheme(true);
+ThemeData buildTheme(bool dark) {
+  final border = dark ? const Color(0xff354843) : line;
+  return ThemeData(
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: green,
+      brightness: dark ? Brightness.dark : Brightness.light,
+      primary: dark ? const Color(0xff7fe5c5) : green,
+      error: dark ? const Color(0xffffa499) : coral,
+      surface: dark ? const Color(0xff162923) : Colors.white,
+      onSurface: dark ? const Color(0xffedf8f4) : ink,
     ),
-  ),
-  inputDecorationTheme: InputDecorationTheme(
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: line),
+    scaffoldBackgroundColor: dark
+        ? const Color(0xff0c1916)
+        : const Color(0xfff4f7f6),
+    dividerColor: border,
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
     ),
-  ),
-);
+    inputDecorationTheme: InputDecorationTheme(
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: border),
+      ),
+    ),
+  );
+}
 
 class FlowIcon extends StatelessWidget {
   const FlowIcon(this.expense, {super.key});

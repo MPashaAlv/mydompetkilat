@@ -11,6 +11,7 @@ void main() {
   late Box<TransactionModel> box;
   setUpAll(() async {
     Hive.registerAdapter(TransactionModelAdapter());
+    await Hive.openBox<bool>('appearance', bytes: Uint8List(0));
     box = await Hive.openBox<TransactionModel>(
       'transactions_box',
       bytes: Uint8List(0),
@@ -58,6 +59,15 @@ void main() {
       await tester.pumpWidget(const MyApp());
       await tester.pumpAndSettle();
       expect(find.text('Gaji'), findsOneWidget);
+      await tester.tap(find.byTooltip('Mode gelap'));
+      await tester.pumpAndSettle();
+      expect(Hive.box<bool>('appearance').get('dark'), true);
+      expect(
+        Theme.of(tester.element(find.text('Gaji'))).brightness,
+        Brightness.dark,
+      );
+      await tester.tap(find.byTooltip('Mode terang'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Sembunyikan nominal'));
       await tester.pumpAndSettle();
       expect(find.textContaining('100.000'), findsNothing);
