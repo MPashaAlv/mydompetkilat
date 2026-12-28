@@ -108,10 +108,24 @@ void main() {
     await tester.tap(find.text('Edit transaksi'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '30.000');
+    await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(DatePickerDialog),
+            matching: find.text('1'),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Pilih tanggal'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan perubahan'));
     await tester.pumpAndSettle();
     expect(box.length, 2);
     expect(box.values.last.id, id);
+    expect(box.values.last.date.day, 1);
     expect(find.text('Rp 70.000'), findsOneWidget);
     await tester.tap(find.text('Statistik'));
     await tester.pumpAndSettle();

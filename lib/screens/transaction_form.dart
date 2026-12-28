@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/intl.dart';
 
 import '../models/transaction_model.dart';
 import '../ui.dart';
@@ -18,6 +19,20 @@ class _TransactionFormState extends State<TransactionForm> {
   final title = TextEditingController(), amount = TextEditingController();
   bool expense = true, saving = false, failed = false;
   String category = 'Lainnya';
+  DateTime date = DateTime.now();
+
+  Future<void> chooseDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: date,
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+      confirmText: 'Pilih tanggal',
+    );
+    if (selected != null && mounted) {
+      setState(() => date = selected);
+    }
+  }
 
   @override
   void initState() {
@@ -25,6 +40,7 @@ class _TransactionFormState extends State<TransactionForm> {
     final tx = widget.original;
     if (tx == null) return;
     title.text = tx.title;
+    date = tx.date;
     amount.text = tx.amount.toStringAsFixed(0);
     expense = tx.isExpense;
     category = tx.category;
@@ -54,7 +70,7 @@ class _TransactionFormState extends State<TransactionForm> {
                 amount.text == original.amount.toStringAsFixed(0)
             ? original.amount
             : double.parse(amount.text.replaceAll('.', '')),
-        date: original?.date ?? now,
+        date: date,
         isExpense: expense,
         category: category,
       );
@@ -179,6 +195,12 @@ class _TransactionFormState extends State<TransactionForm> {
               validator: (v) =>
                   v!.trim().isEmpty ? 'Isi catatan transaksi' : null,
               onFieldSubmitted: (_) => save(),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: chooseDate,
+              icon: const Icon(Icons.calendar_today_outlined, size: 18),
+              label: Text(DateFormat.yMMMMd('id_ID').format(date)),
             ),
             if (failed) const Text('Gagal menyimpan. Silakan coba lagi.'),
             const SizedBox(height: 24),

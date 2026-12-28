@@ -212,6 +212,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             matches.add(tx);
                           }
                         }
+                        matches.sort((a, b) {
+                          final byDate = a.date.compareTo(b.date);
+                          return byDate == 0 ? a.id.compareTo(b.id) : byDate;
+                        });
                         final field = TextField(
                           controller: search,
                           onChanged: (v) =>
