@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+
+import '../models/transaction_model.dart';
+
+class TransactionForm extends StatefulWidget {
+  const TransactionForm({super.key, required this.box});
+  final Box<TransactionModel> box;
+  @override
+  State<TransactionForm> createState() => _TransactionFormState();
+}
+
+class _TransactionFormState extends State<TransactionForm> {
+  final form = GlobalKey<FormState>();
+  final title = TextEditingController(), amount = TextEditingController();
+  bool expense = true, saving = false, failed = false;
+
+  @override
+  void dispose() {
+    title.dispose();
+    amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    if (saving || !form.currentState!.validate()) return;
+    setState(() {
+      saving = true;
+      failed = false;
+    });
+    final now = DateTime.now();
+    try {
+      await widget.box.add(
+        TransactionModel(
+          id: now.toString(),
+          title: title.text.trim(),
+          amount: double.parse(amount.text.replaceAll('.', '')),
+          date: now,
+          isExpense: expense,
+        ),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          failed = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(
+      20,
+      16,
+      20,
+      MediaQuery.viewInsetsOf(context).bottom + 24,
+    ),
+    child: SafeArea(
+      top: false,
+      child: Form(
+        key: form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Catat transaksi',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 21),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  tooltip: 'Tutup',
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: true, label: Text('Pengeluaran')),
+                ButtonSegment(value: false, label: Text('Pemasukan')),
+              ],
+              selected: {expense},
+              onSelectionChanged: (v) => setState(() => expense = v.first),
+            ),
+            const SizedBox(height: 20),
+            TextFormField(
+              controller: amount,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              inputFormatters: [LengthLimitingTextInputFormatter(19)],
+              decoration: const InputDecoration(
+                labelText: 'Nominal',
+                prefixText: 'Rp ',
+                hintText: '25.000',
+              ),
+              validator: (s) {
+                final text = s?.trim() ?? '';
+                if (!RegExp(r'^(?:\d+|\d{1,3}(?:\.\d{3})+)$').hasMatch(text)) {
+                  return 'Gunakan angka, misalnya 25.000';
+                }
+                final value = text.replaceAll('.', '');
+                if (value.length > 15) return 'Maksimal 15 digit';
+                return int.parse(value) > 0
+                    ? null
+                    : 'Nominal harus lebih dari nol';
+              },
+            ),
+            const SizedBox(height: 18),
+            TextFormField(
+              controller: title,
+              decoration: InputDecoration(
+                labelText: 'Catatan',
+                hintText: expense ? 'Contoh: Makan siang' : 'Contoh: Gaji',
+              ),
+              validator: (v) =>
+                  v!.trim().isEmpty ? 'Isi catatan transaksi' : null,
+              onFieldSubmitted: (_) => save(),
+            ),
+            if (failed) const Text('Gagal menyimpan. Silakan coba lagi.'),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: saving ? null : save,
+              child: Text(saving ? 'Menyimpan…' : 'Simpan transaksi'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

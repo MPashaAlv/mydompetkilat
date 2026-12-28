@@ -1,346 +1,380 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:intl/intl.dart'; // 1. Import package intl
-import '../models/transaction_model.dart';
+import 'package:intl/intl.dart';
 
-// 2. Fungsi bantuan pemformat Rupiah
-String formatRupiah(double amount) {
-  final formatter = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
-  return formatter.format(amount);
-}
+import '../models/transaction_model.dart';
+import '../ui.dart';
+import 'summary.dart';
+import 'transaction_form.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _transactionBox = Hive.box<TransactionModel>('transactions_box');
+  final box = Hive.box<TransactionModel>('transactions_box');
+  bool hidden = false;
+  bool? filter;
+  String query = '';
+  final search = TextEditingController();
 
-  void _addNewTransaction(String title, double amount, bool isExpense) {
-    final newTx = TransactionModel(
-      id: DateTime.now().toString(),
-      title: title,
-      amount: amount,
-      date: DateTime.now(),
-      isExpense: isExpense,
-    );
-    _transactionBox.add(newTx);
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
   }
 
-  void _deleteTransaction(TransactionModel tx) {
-    tx.delete(); 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Transaksi berhasil dihapus'),
-        duration: const Duration(seconds: 2),
-        action: SnackBarAction(label: 'OK', onPressed: () {}),
-      ),
-    );
-  }
-
-  void _showFormInput(BuildContext context) {
-    showModalBottomSheet(
+  Future<void> add() async {
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) {
-        return TransactionForm(addTx: _addNewTransaction);
-      },
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 520),
+      builder: (_) => TransactionForm(box: box),
     );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('DompetKilat'),
-        backgroundColor: Colors.blueAccent,
-      ),
-      body: ValueListenableBuilder(
-        valueListenable: _transactionBox.listenable(),
-        builder: (context, Box<TransactionModel> box, _) {
-          
-          final userTransactions = box.values.toList().cast<TransactionModel>().reversed.toList();
-
-          double calculatedBalance = 0;
-          for (var tx in userTransactions) {
-            if (tx.isExpense) {
-              calculatedBalance -= tx.amount;
-            } else {
-              calculatedBalance += tx.amount;
-            }
-          }
-
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 600) {
-                return MobileLayout(
-                  transactions: userTransactions,
-                  totalBalance: calculatedBalance,
-                  onAddTransaction: () => _showFormInput(context),
-                  onDeleteTransaction: _deleteTransaction, 
-                );
-              } else {
-                return DesktopLayout(
-                  transactions: userTransactions,
-                  totalBalance: calculatedBalance,
-                  onAddTransaction: () => _showFormInput(context),
-                  onDeleteTransaction: _deleteTransaction,
-                );
-              }
-            },
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showFormInput(context),
-        backgroundColor: Colors.blueAccent,
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
-}
-
-// -------------------------------------------------------------------
-// WIDGET FORM INPUT TRANSAKSI (Tidak berubah)
-// -------------------------------------------------------------------
-class TransactionForm extends StatefulWidget {
-  final Function(String, double, bool) addTx;
-
-  const TransactionForm({super.key, required this.addTx});
-
-  @override
-  State<TransactionForm> createState() => _TransactionFormState();
-}
-
-class _TransactionFormState extends State<TransactionForm> {
-  final _titleController = TextEditingController();
-  final _amountController = TextEditingController();
-  bool _isExpense = true; 
-
-  void _submitData() {
-    final enteredTitle = _titleController.text;
-    final enteredAmount = double.tryParse(_amountController.text) ?? 0.0;
-
-    if (enteredTitle.isEmpty || enteredAmount <= 0) {
-      return;
+    if (saved == true && mounted) {
+      search.clear();
+      setState(() {
+        filter = null;
+        query = '';
+      });
     }
-
-    widget.addTx(enteredTitle, enteredAmount, _isExpense);
-    Navigator.of(context).pop();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 16,
-        right: 16,
-        top: 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _titleController,
-            decoration: const InputDecoration(labelText: 'Catatan (Contoh: Beli Bensin)'),
+  Future<void> remove(TransactionModel tx) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus transaksi?'),
+        content: Text(
+          '“${tx.title}” akan dihapus dari riwayat dan saldo akan dihitung ulang.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
           ),
-          TextField(
-            controller: _amountController,
-            decoration: const InputDecoration(labelText: 'Nominal (Contoh: 20000)'),
-            keyboardType: TextInputType.number,
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus', style: TextStyle(color: coral)),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              const Text('Jenis Transaksi: '),
-              Switch(
-                value: _isExpense,
-                activeColor: Colors.red,
-                inactiveThumbColor: Colors.green,
-                inactiveTrackColor: Colors.green[200],
-                onChanged: (val) {
-                  setState(() {
-                    _isExpense = val;
-                  });
-                },
-              ),
-              Text(
-                _isExpense ? 'Pengeluaran' : 'Pemasukan',
-                style: TextStyle(
-                  color: _isExpense ? Colors.red : Colors.green,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton(
-            onPressed: _submitData,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blueAccent,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Simpan Transaksi'),
-          ),
-          const SizedBox(height: 20),
         ],
       ),
     );
+    if (confirmed != true) return;
+    try {
+      await tx.delete();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Transaksi gagal dihapus. Coba lagi.')),
+        );
+      }
+    }
   }
-}
-
-// -------------------------------------------------------------------
-// WIDGET DAFTAR TRANSAKSI (Telah Diperbarui Format Uangnya)
-// -------------------------------------------------------------------
-class TransactionList extends StatelessWidget {
-  final List<TransactionModel> transactions;
-  final Function(TransactionModel) onDelete;
-
-  const TransactionList({super.key, required this.transactions, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
-    if (transactions.isEmpty) {
-      return const Center(child: Text('Belum ada transaksi hari ini.'));
-    }
-
-    return ListView.builder(
-      itemCount: transactions.length,
-      itemBuilder: (context, index) {
-        final tx = transactions[index];
-        
-        return Dismissible(
-          key: ValueKey(tx.id), 
-          direction: DismissDirection.endToStart, 
-          background: Container(
-            color: Colors.red,
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 20),
-            margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            child: const Icon(Icons.delete, color: Colors.white, size: 30),
-          ),
-          onDismissed: (direction) => onDelete(tx),
-          child: Card(
-            elevation: 2,
-            margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: tx.isExpense ? Colors.red[100] : Colors.green[100],
-                child: Icon(
-                  tx.isExpense ? Icons.arrow_downward : Icons.arrow_upward,
-                  color: tx.isExpense ? Colors.red : Colors.green,
+    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final button = FilledButton.icon(
+      onPressed: add,
+      icon: const Icon(Icons.add),
+      label: const Text('Catat transaksi'),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 76,
+        scrolledUnderElevation: 0,
+        titleSpacing: 0,
+        title: Center(
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: green,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.bolt_rounded,
+                    color: Color(0xffdbff85),
+                    size: 28,
+                  ),
                 ),
-              ),
-              title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-              
-              // 3. Merapikan format tanggal juga menggunakan paket intl yang sama
-              subtitle: Text(DateFormat('dd MMMM yyyy').format(tx.date)), 
-
-              // 4. Menerapkan formatRupiah ke teks
-              trailing: Text(
-                tx.isExpense ? '- ${formatRupiah(tx.amount)}' : '+ ${formatRupiah(tx.amount)}',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: tx.isExpense ? Colors.red : Colors.green,
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'DompetKilat',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.7,
+                    ),
+                  ),
                 ),
-              ),
+                if (wide) button,
+              ],
             ),
           ),
-        );
-      },
-    );
-  }
-}
-
-// -------------------------------------------------------------------
-// WIDGET UNTUK LAYAR HP (Telah Diperbarui Format Uangnya)
-// -------------------------------------------------------------------
-class MobileLayout extends StatelessWidget {
-  final List<TransactionModel> transactions;
-  final double totalBalance;
-  final VoidCallback onAddTransaction;
-  final Function(TransactionModel) onDeleteTransaction; 
-
-  const MobileLayout({
-    super.key, 
-    required this.transactions, 
-    required this.totalBalance,
-    required this.onAddTransaction,
-    required this.onDeleteTransaction 
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          color: Colors.blue[50],
-          width: double.infinity,
-          child: Column(
-            children: [
-              const Text('Total Saldo', style: TextStyle(fontSize: 16)),
-              // 5. Menerapkan formatRupiah
-              Text(formatRupiah(totalBalance), style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
-            ],
+        ),
+      ),
+      bottomNavigationBar: wide
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: button,
+              ),
+            ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: ValueListenableBuilder(
+              valueListenable: box.listenable(),
+              builder: (context, box, _) {
+                double income = 0, expense = 0;
+                final matches = <TransactionModel>[];
+                for (final tx in box.values) {
+                  if (tx.isExpense) {
+                    expense += tx.amount;
+                  } else {
+                    income += tx.amount;
+                  }
+                  if ((filter == null || filter == tx.isExpense) &&
+                      tx.title.toLowerCase().contains(query)) {
+                    matches.add(tx);
+                  }
+                }
+                final field = TextField(
+                  controller: search,
+                  onChanged: (v) =>
+                      setState(() => query = v.trim().toLowerCase()),
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'Cari transaksi',
+                    filled: true,
+                    fillColor: Colors.white,
+                    isDense: true,
+                    suffixIcon: search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              search.clear();
+                              setState(() => query = '');
+                            },
+                          ),
+                  ),
+                );
+                const title = Text(
+                  'Riwayat transaksi',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: -.5,
+                  ),
+                );
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(horizontal: wide ? 20 : 16),
+                      sliver: SliverList.builder(
+                        itemCount: matches.isEmpty ? 2 : matches.length + 1,
+                        itemBuilder: (ctx, index) {
+                          if (index == 0) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(height: wide ? 32 : 18),
+                                Summary(
+                                  income: income,
+                                  expense: expense,
+                                  hidden: hidden,
+                                  toggle: () =>
+                                      setState(() => hidden = !hidden),
+                                ),
+                                const SizedBox(height: 28),
+                                if (wide)
+                                  Row(
+                                    children: [
+                                      const Expanded(child: title),
+                                      SizedBox(width: 300, child: field),
+                                    ],
+                                  )
+                                else ...[
+                                  title,
+                                  const SizedBox(height: 14),
+                                  field,
+                                ],
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    for (final entry in const <bool?, String>{
+                                      null: 'Semua',
+                                      false: 'Pemasukan',
+                                      true: 'Pengeluaran',
+                                    }.entries)
+                                      ChoiceChip(
+                                        showCheckmark: false,
+                                        selected: filter == entry.key,
+                                        label: Text(entry.value),
+                                        selectedColor: green,
+                                        labelStyle: TextStyle(
+                                          color: filter == entry.key
+                                              ? Colors.white
+                                              : ink,
+                                        ),
+                                        side: const BorderSide(color: line),
+                                        shape: const StadiumBorder(),
+                                        onSelected: (_) =>
+                                            setState(() => filter = entry.key),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                            );
+                          }
+                          if (matches.isEmpty) {
+                            return Container(
+                              decoration: panel,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 34,
+                              ),
+                              child: Column(
+                                children: [
+                                  CircleAvatar(
+                                    backgroundColor: const Color(0xffe2f6ee),
+                                    radius: 30,
+                                    child: Icon(
+                                      box.isEmpty
+                                          ? Icons
+                                                .account_balance_wallet_outlined
+                                          : Icons.search_off,
+                                      color: green,
+                                      size: 30,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    box.isEmpty
+                                        ? 'Belum ada transaksi'
+                                        : 'Transaksi tidak ditemukan',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    box.isEmpty
+                                        ? 'Pilih “Catat transaksi” untuk mulai mencatat keuanganmu.'
+                                        : 'Coba kata kunci atau filter lain.',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(color: muted),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          final tx = matches[matches.length - index];
+                          final details = Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tx.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              Text(
+                                DateFormat.yMMMd('id_ID').format(tx.date),
+                                style: const TextStyle(
+                                  color: muted,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          );
+                          final amount = FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${tx.isExpense ? '−' : '+'} ${money(tx.amount, hidden)}',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: tx.isExpense ? coral : green,
+                              ),
+                            ),
+                          );
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: panel,
+                            padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+                            child: Row(
+                              children: [
+                                FlowIcon(tx.isExpense),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: wide
+                                      ? Row(
+                                          children: [
+                                            Expanded(child: details),
+                                            Flexible(
+                                              child: Align(
+                                                alignment:
+                                                    Alignment.centerRight,
+                                                child: amount,
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            details,
+                                            const SizedBox(height: 4),
+                                            amount,
+                                          ],
+                                        ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Hapus transaksi',
+                                  onPressed: () => remove(tx),
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: muted,
+                                    size: 21,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                  ],
+                );
+              },
+            ),
           ),
         ),
-        Expanded(child: TransactionList(transactions: transactions, onDelete: onDeleteTransaction)),
-      ],
-    );
-  }
-}
-
-// -------------------------------------------------------------------
-// WIDGET UNTUK LAYAR PC / TABLET (Telah Diperbarui Format Uangnya)
-// -------------------------------------------------------------------
-class DesktopLayout extends StatelessWidget {
-  final List<TransactionModel> transactions;
-  final double totalBalance;
-  final VoidCallback onAddTransaction;
-  final Function(TransactionModel) onDeleteTransaction;
-
-  const DesktopLayout({
-    super.key, 
-    required this.transactions, 
-    required this.totalBalance,
-    required this.onAddTransaction,
-    required this.onDeleteTransaction
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 250,
-          color: Colors.grey[200],
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text('Total Saldo'),
-              // 6. Menerapkan formatRupiah
-              Text(formatRupiah(totalBalance), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)), 
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: onAddTransaction,
-                icon: const Icon(Icons.add),
-                label: const Text('Catat Transaksi'),
-              )
-            ],
-          ),
-        ),
-        Expanded(child: TransactionList(transactions: transactions, onDelete: onDeleteTransaction)),
-      ],
+      ),
     );
   }
 }
