@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import '../models/transaction_model.dart';
+import '../ui.dart';
 
 class TransactionForm extends StatefulWidget {
   const TransactionForm({super.key, required this.box});
@@ -15,6 +16,7 @@ class _TransactionFormState extends State<TransactionForm> {
   final form = GlobalKey<FormState>();
   final title = TextEditingController(), amount = TextEditingController();
   bool expense = true, saving = false, failed = false;
+  String category = 'Lainnya';
 
   @override
   void dispose() {
@@ -38,6 +40,7 @@ class _TransactionFormState extends State<TransactionForm> {
           amount: double.parse(amount.text.replaceAll('.', '')),
           date: now,
           isExpense: expense,
+          category: category,
         ),
       );
       if (mounted) Navigator.pop(context, true);
@@ -89,7 +92,10 @@ class _TransactionFormState extends State<TransactionForm> {
                 ButtonSegment(value: false, label: Text('Pemasukan')),
               ],
               selected: {expense},
-              onSelectionChanged: (v) => setState(() => expense = v.first),
+              onSelectionChanged: (v) => setState(() {
+                expense = v.first;
+                category = 'Lainnya';
+              }),
             ),
             const SizedBox(height: 20),
             TextFormField(
@@ -113,6 +119,30 @@ class _TransactionFormState extends State<TransactionForm> {
                     ? null
                     : 'Nominal harus lebih dari nol';
               },
+            ),
+            const SizedBox(height: 18),
+            DropdownButtonFormField<String>(
+              key: ValueKey(expense),
+              initialValue: category,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Kategori'),
+              items: [
+                for (final label in [
+                  ...(expense ? expenseCategories : incomeCategories).keys,
+                  'Lainnya',
+                ])
+                  DropdownMenuItem(
+                    value: label,
+                    child: Row(
+                      children: [
+                        Icon(categories[label], size: 20),
+                        const SizedBox(width: 10),
+                        Text(label),
+                      ],
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() => category = value!),
             ),
             const SizedBox(height: 18),
             TextFormField(

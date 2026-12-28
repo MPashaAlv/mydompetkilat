@@ -22,13 +22,14 @@ class TransactionModelAdapter extends TypeAdapter<TransactionModel> {
       amount: fields[2] as double,
       date: fields[3] as DateTime,
       isExpense: fields[4] as bool,
+      category: fields[5] == null ? 'Lainnya' : fields[5] as String,
     );
   }
 
   @override
   void write(BinaryWriter writer, TransactionModel obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(6)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -38,7 +39,9 @@ class TransactionModelAdapter extends TypeAdapter<TransactionModel> {
       ..writeByte(3)
       ..write(obj.date)
       ..writeByte(4)
-      ..write(obj.isExpense);
+      ..write(obj.isExpense)
+      ..writeByte(5)
+      ..write(obj.category);
   }
 
   @override

@@ -379,8 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                       Text(
-                                        DateFormat.yMMMd('id_ID')
-                                            .format(tx.date),
+                                        '${tx.category} • ${DateFormat.yMMMd('id_ID').format(tx.date)}',
                                         style: TextStyle(
                                           color: muted,
                                           fontSize: 13,
@@ -412,7 +411,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        FlowIcon(tx.isExpense),
+                                        FlowIcon(
+                                          tx.isExpense,
+                                          category: tx.category,
+                                        ),
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: wide

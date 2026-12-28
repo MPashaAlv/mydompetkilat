@@ -93,10 +93,15 @@ void main() {
     await tester.tap(find.text('Catat transaksi'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '25.000');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Makanan').last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, 'Makan');
     await tester.tap(find.text('Simpan transaksi'));
     await tester.pumpAndSettle();
     expect(find.text('Rp 75.000'), findsOneWidget);
+    expect(box.values.last.category, 'Makanan');
     await tester.tap(find.text('Statistik'));
     await tester.pumpAndSettle();
     expect(find.text('Tren 6 bulan'), findsOneWidget);
