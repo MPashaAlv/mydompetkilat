@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:mydompetkilat/main.dart';
 import 'package:mydompetkilat/models/transaction_model.dart';
+import 'package:mydompetkilat/screens/cash_chart.dart';
 
 void main() {
   late Box<TransactionModel> box;
   setUpAll(() async {
     Hive.registerAdapter(TransactionModelAdapter());
+    await Hive.openBox<bool>('appearance', bytes: Uint8List(0));
     box = await Hive.openBox<TransactionModel>(
       'transactions_box',
       bytes: Uint8List(0),
@@ -28,6 +30,25 @@ void main() {
     await Hive.close();
   });
 
+  test(
+    'Periode enam bulan lintas tahun mengecualikan transaksi di luar rentang',
+    () {
+      final series = monthlyFlows([
+        ...box.values,
+        for (final month in [7, 8, 12, 14])
+          TransactionModel(
+            id: '$month',
+            title: 'Belanja',
+            amount: 10,
+            date: DateTime(2025, month),
+            isExpense: true,
+          ),
+      ], DateTime(2026, 1));
+      expect(series.map((m) => m.expense), [10, 0, 0, 0, 10, 0]);
+      expect(series.last.income, 100000);
+    },
+  );
+
   testWidgets('Saldo, filter dan privasi pada layar kecil dan desktop', (
     tester,
   ) async {
@@ -38,9 +59,29 @@ void main() {
       await tester.pumpWidget(const MyApp());
       await tester.pumpAndSettle();
       expect(find.text('Gaji'), findsOneWidget);
+      await tester.tap(find.byTooltip('Mode gelap'));
+      await tester.pumpAndSettle();
+      expect(Hive.box<bool>('appearance').get('dark'), true);
+      expect(
+        Theme.of(tester.element(find.text('Gaji'))).brightness,
+        Brightness.dark,
+      );
+      await tester.tap(find.byTooltip('Mode terang'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Sembunyikan nominal'));
       await tester.pumpAndSettle();
       expect(find.textContaining('100.000'), findsNothing);
+      await tester.tap(find.text('Statistik'));
+      await tester.pumpAndSettle();
+      expect(find.text('Arus kas'), findsOneWidget);
+      expect(find.byType(CashChart), findsNothing);
+      expect(find.text('Rp ••••••'), findsNWidgets(3));
+      await tester.tap(find.byTooltip('Bulan sebelumnya'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Bulan berikutnya'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Beranda'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Tampilkan nominal'));
       await tester.tap(find.widgetWithText(ChoiceChip, 'Pengeluaran'));
       await tester.pumpAndSettle();
@@ -56,5 +97,8 @@ void main() {
     await tester.tap(find.text('Simpan transaksi'));
     await tester.pumpAndSettle();
     expect(find.text('Rp 75.000'), findsOneWidget);
+    await tester.tap(find.text('Statistik'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tren 6 bulan'), findsOneWidget);
   });
 }

@@ -20,7 +20,7 @@ class Summary extends StatelessWidget {
       children: [
         Text(
           out ? 'Pengeluaran' : 'Pemasukan',
-          style: const TextStyle(color: muted, fontSize: 13),
+          style: const TextStyle(fontSize: 13),
         ),
         const SizedBox(height: 4),
         FittedBox(
@@ -115,7 +115,7 @@ class Summary extends StatelessWidget {
         ),
       );
       final totals = Container(
-        decoration: panel,
+        decoration: panel(context),
         padding: EdgeInsets.all(compact ? 16 : 24),
         child: compact
             ? Row(
@@ -129,7 +129,7 @@ class Summary extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   for (final out in [false, true]) ...[
-                    if (out) const Divider(height: 32, color: line),
+                    if (out) const Divider(height: 32),
                     Row(children: [flow(out, false)]),
                   ],
                 ],
