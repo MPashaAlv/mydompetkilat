@@ -93,10 +93,40 @@ void main() {
     await tester.tap(find.text('Catat transaksi'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '25.000');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Makanan').last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).last, 'Makan');
     await tester.tap(find.text('Simpan transaksi'));
     await tester.pumpAndSettle();
     expect(find.text('Rp 75.000'), findsOneWidget);
+    expect(box.values.last.category, 'Makanan');
+    final id = box.values.last.id;
+    await tester.tap(find.byTooltip('Opsi Makan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit transaksi'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '30.000');
+    await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(DatePickerDialog),
+            matching: find.text('1'),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Pilih tanggal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan perubahan'));
+    await tester.pumpAndSettle();
+    expect(box.length, 2);
+    expect(box.values.last.id, id);
+    expect(box.values.last.date.day, 1);
+    expect(find.text('Rp 70.000'), findsOneWidget);
     await tester.tap(find.text('Statistik'));
     await tester.pumpAndSettle();
     expect(find.text('Tren 6 bulan'), findsOneWidget);

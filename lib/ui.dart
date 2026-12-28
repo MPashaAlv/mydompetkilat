@@ -51,8 +51,28 @@ ThemeData buildTheme(bool dark) {
   );
 }
 
+const expenseCategories = {
+  'Makanan': Icons.restaurant_rounded,
+  'Transportasi': Icons.directions_car_outlined,
+  'Belanja': Icons.shopping_bag_outlined,
+  'Tagihan': Icons.receipt_long_outlined,
+  'Kesehatan': Icons.medical_services_outlined,
+};
+const incomeCategories = {
+  'Gaji': Icons.work_outline,
+  'Usaha': Icons.storefront_outlined,
+  'Bonus': Icons.card_giftcard,
+  'Investasi': Icons.trending_up,
+};
+const categories = {
+  ...expenseCategories,
+  ...incomeCategories,
+  'Lainnya': Icons.category_outlined,
+};
+
 class FlowIcon extends StatelessWidget {
-  const FlowIcon(this.expense, {super.key});
+  const FlowIcon(this.expense, {super.key, this.category});
+  final String? category;
   final bool expense;
   @override
   Widget build(BuildContext context) => CircleAvatar(
@@ -61,7 +81,8 @@ class FlowIcon extends StatelessWidget {
         ? const Color(0xffffede8)
         : const Color(0xffdcf7ec),
     child: Icon(
-      expense ? Icons.north_east_rounded : Icons.south_west_rounded,
+      categories[category] ??
+          (expense ? Icons.north_east_rounded : Icons.south_west_rounded),
       color: expense ? coral : green,
     ),
   );

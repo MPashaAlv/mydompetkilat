@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:intl/intl.dart';
 
 import '../models/transaction_model.dart';
+import '../ui.dart';
 
 class TransactionForm extends StatefulWidget {
-  const TransactionForm({super.key, required this.box});
+  const TransactionForm({super.key, required this.box, this.original});
+  final TransactionModel? original;
   final Box<TransactionModel> box;
   @override
   State<TransactionForm> createState() => _TransactionFormState();
@@ -15,6 +18,33 @@ class _TransactionFormState extends State<TransactionForm> {
   final form = GlobalKey<FormState>();
   final title = TextEditingController(), amount = TextEditingController();
   bool expense = true, saving = false, failed = false;
+  String category = 'Lainnya';
+  DateTime date = DateTime.now();
+
+  Future<void> chooseDate() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: date,
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+      confirmText: 'Pilih tanggal',
+    );
+    if (selected != null && mounted) {
+      setState(() => date = selected);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final tx = widget.original;
+    if (tx == null) return;
+    title.text = tx.title;
+    date = tx.date;
+    amount.text = tx.amount.toStringAsFixed(0);
+    expense = tx.isExpense;
+    category = tx.category;
+  }
 
   @override
   void dispose() {
@@ -31,15 +61,24 @@ class _TransactionFormState extends State<TransactionForm> {
     });
     final now = DateTime.now();
     try {
-      await widget.box.add(
-        TransactionModel(
-          id: now.toString(),
-          title: title.text.trim(),
-          amount: double.parse(amount.text.replaceAll('.', '')),
-          date: now,
-          isExpense: expense,
-        ),
+      final original = widget.original;
+      final tx = TransactionModel(
+        id: original?.id ?? now.toString(),
+        title: title.text.trim(),
+        amount:
+            original != null &&
+                amount.text == original.amount.toStringAsFixed(0)
+            ? original.amount
+            : double.parse(amount.text.replaceAll('.', '')),
+        date: date,
+        isExpense: expense,
+        category: category,
       );
+      if (original == null) {
+        await widget.box.add(tx);
+      } else {
+        await widget.box.put(original.key, tx);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted) {
@@ -68,10 +107,15 @@ class _TransactionFormState extends State<TransactionForm> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Catat transaksi',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 21),
+                    widget.original == null
+                        ? 'Catat transaksi'
+                        : 'Edit transaksi',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 21,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -89,7 +133,10 @@ class _TransactionFormState extends State<TransactionForm> {
                 ButtonSegment(value: false, label: Text('Pemasukan')),
               ],
               selected: {expense},
-              onSelectionChanged: (v) => setState(() => expense = v.first),
+              onSelectionChanged: (v) => setState(() {
+                expense = v.first;
+                category = 'Lainnya';
+              }),
             ),
             const SizedBox(height: 20),
             TextFormField(
@@ -115,6 +162,30 @@ class _TransactionFormState extends State<TransactionForm> {
               },
             ),
             const SizedBox(height: 18),
+            DropdownButtonFormField<String>(
+              key: ValueKey(expense),
+              initialValue: category,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Kategori'),
+              items: [
+                for (final label in [
+                  ...(expense ? expenseCategories : incomeCategories).keys,
+                  'Lainnya',
+                ])
+                  DropdownMenuItem(
+                    value: label,
+                    child: Row(
+                      children: [
+                        Icon(categories[label], size: 20),
+                        const SizedBox(width: 10),
+                        Text(label),
+                      ],
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() => category = value!),
+            ),
+            const SizedBox(height: 18),
             TextFormField(
               controller: title,
               decoration: InputDecoration(
@@ -125,11 +196,23 @@ class _TransactionFormState extends State<TransactionForm> {
                   v!.trim().isEmpty ? 'Isi catatan transaksi' : null,
               onFieldSubmitted: (_) => save(),
             ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: chooseDate,
+              icon: const Icon(Icons.calendar_today_outlined, size: 18),
+              label: Text(DateFormat.yMMMMd('id_ID').format(date)),
+            ),
             if (failed) const Text('Gagal menyimpan. Silakan coba lagi.'),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: saving ? null : save,
-              child: Text(saving ? 'Menyimpan…' : 'Simpan transaksi'),
+              child: Text(
+                saving
+                    ? 'Menyimpan…'
+                    : widget.original == null
+                    ? 'Simpan transaksi'
+                    : 'Simpan perubahan',
+              ),
             ),
           ],
         ),

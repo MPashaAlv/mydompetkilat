@@ -34,15 +34,15 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> add() async {
+  Future<void> add([TransactionModel? original]) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 520),
-      builder: (_) => TransactionForm(box: box),
+      builder: (_) => TransactionForm(box: box, original: original),
     );
-    if (saved == true && mounted) {
+    if (saved == true && mounted && original == null) {
       search.clear();
       setState(() {
         filter = null;
@@ -212,6 +212,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             matches.add(tx);
                           }
                         }
+                        matches.sort((a, b) {
+                          final byDate = a.date.compareTo(b.date);
+                          return byDate == 0 ? a.id.compareTo(b.id) : byDate;
+                        });
                         final field = TextField(
                           controller: search,
                           onChanged: (v) =>
@@ -379,8 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                       Text(
-                                        DateFormat.yMMMd('id_ID')
-                                            .format(tx.date),
+                                        '${tx.category} • ${DateFormat.yMMMd('id_ID').format(tx.date)}',
                                         style: TextStyle(
                                           color: muted,
                                           fontSize: 13,
@@ -412,7 +415,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        FlowIcon(tx.isExpense),
+                                        FlowIcon(
+                                          tx.isExpense,
+                                          category: tx.category,
+                                        ),
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: wide
@@ -438,14 +444,22 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   ],
                                                 ),
                                         ),
-                                        IconButton(
-                                          tooltip: 'Hapus transaksi',
-                                          onPressed: () => remove(tx),
-                                          icon: Icon(
-                                            Icons.delete_outline,
-                                            color: muted,
-                                            size: 21,
-                                          ),
+                                        PopupMenuButton<String>(
+                                          tooltip: 'Opsi ${tx.title}',
+                                          onSelected: (action) =>
+                                              action == 'edit'
+                                              ? add(tx)
+                                              : remove(tx),
+                                          itemBuilder: (_) => const [
+                                            PopupMenuItem(
+                                              value: 'edit',
+                                              child: Text('Edit transaksi'),
+                                            ),
+                                            PopupMenuItem(
+                                              value: 'delete',
+                                              child: Text('Hapus transaksi'),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
