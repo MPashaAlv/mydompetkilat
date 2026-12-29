@@ -25,8 +25,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   bool? filter;
-  String query = '';
+  DateTime? month;
+  String? category;
   final search = TextEditingController();
+
+  void resetFilters() {
+    search.clear();
+    setState(() {
+      filter = null;
+      month = null;
+      category = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -43,11 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (_) => TransactionForm(box: box, original: original),
     );
     if (saved == true && mounted && original == null) {
-      search.clear();
-      setState(() {
-        filter = null;
-        query = '';
-      });
+      resetFilters();
     }
   }
 
@@ -199,17 +205,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   : ValueListenableBuilder(
                       valueListenable: box.listenable(),
                       builder: (context, box, _) {
-                        double income = 0, expense = 0;
+                        double income = 0, expense = 0, net = 0;
+                        final query = search.text.trim().toLowerCase();
+                        final filtered =
+                            filter != null ||
+                            month != null ||
+                            category != null ||
+                            query.isNotEmpty;
                         final matches = <TransactionModel>[];
+                        final months = <DateTime>{};
                         for (final tx in box.values) {
+                          months.add(DateTime(tx.date.year, tx.date.month));
                           if (tx.isExpense) {
                             expense += tx.amount;
                           } else {
                             income += tx.amount;
                           }
                           if ((filter == null || filter == tx.isExpense) &&
-                              tx.title.toLowerCase().contains(query)) {
+                              (category == null || tx.category == category) &&
+                              (month == null ||
+                                  DateUtils.isSameMonth(tx.date, month)) &&
+                              (query.isEmpty ||
+                                  tx.title.toLowerCase().contains(query) ||
+                                  tx.category.toLowerCase().contains(query))) {
                             matches.add(tx);
+                            net += tx.isExpense ? -tx.amount : tx.amount;
                           }
                         }
                         matches.sort((a, b) {
@@ -218,11 +238,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         });
                         final field = TextField(
                           controller: search,
-                          onChanged: (v) =>
-                              setState(() => query = v.trim().toLowerCase()),
+                          onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.search),
-                            hintText: 'Cari transaksi',
+                            hintText: 'Cari judul atau kategori',
                             filled: true,
                             fillColor: colors.surface,
                             isDense: true,
@@ -231,10 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 : IconButton(
                                     tooltip: 'Hapus pencarian',
                                     icon: const Icon(Icons.close),
-                                    onPressed: () {
-                                      search.clear();
-                                      setState(() => query = '');
-                                    },
+                                    onPressed: () => setState(search.clear),
                                   ),
                           ),
                         );
@@ -318,6 +334,97 @@ class _HomeScreenState extends State<HomeScreen> {
                                               ),
                                           ],
                                         ),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          children: [
+                                            PopupMenuButton<DateTime>(
+                                              tooltip: 'Filter bulan',
+                                              onSelected: (value) =>
+                                                  setState(() => month = value),
+                                              itemBuilder: (_) => [
+                                                for (final m
+                                                    in (months.toList()..sort(
+                                                      (a, b) => b.compareTo(a),
+                                                    )))
+                                                  PopupMenuItem(
+                                                    value: m,
+                                                    child: Text(
+                                                      DateFormat.yMMMM('id_ID')
+                                                          .format(m),
+                                                    ),
+                                                  ),
+                                              ],
+                                              enabled: months.isNotEmpty,
+                                              child: Chip(
+                                                avatar: const Icon(
+                                                  Icons.calendar_month_outlined,
+                                                  size: 18,
+                                                ),
+                                                label: Text(
+                                                  month == null
+                                                      ? 'Semua bulan'
+                                                      : DateFormat.yMMMM(
+                                                          'id_ID',
+                                                        ).format(month!),
+                                                ),
+                                                onDeleted: month == null
+                                                    ? null
+                                                    : () => setState(
+                                                        () => month = null,
+                                                      ),
+                                              ),
+                                            ),
+                                            PopupMenuButton<String>(
+                                              tooltip: 'Filter kategori',
+                                              onSelected: (value) => setState(
+                                                () => category = value,
+                                              ),
+                                              itemBuilder: (_) => [
+                                                for (final label
+                                                    in categories.keys)
+                                                  PopupMenuItem(
+                                                    value: label,
+                                                    child: Text(label),
+                                                  ),
+                                              ],
+                                              child: Chip(
+                                                avatar: const Icon(
+                                                  Icons.category_outlined,
+                                                  size: 18,
+                                                ),
+                                                label: Text(
+                                                  category ?? 'Semua kategori',
+                                                ),
+                                                onDeleted: category == null
+                                                    ? null
+                                                    : () => setState(
+                                                        () => category = null,
+                                                      ),
+                                              ),
+                                            ),
+                                            if (filtered)
+                                              TextButton(
+                                                onPressed: resetFilters,
+                                                child: const Text(
+                                                  'Reset filter',
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        if (filtered && matches.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 8,
+                                            ),
+                                            child: Text(
+                                              '${matches.length} transaksi • Selisih: ${money(net, hidden)}',
+                                              style: TextStyle(
+                                                color: muted,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
                                         const SizedBox(height: 12),
                                       ],
                                     );
