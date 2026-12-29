@@ -19,6 +19,17 @@ BoxDecoration panel(BuildContext context) => BoxDecoration(
 );
 final lightTheme = buildTheme(false);
 final darkTheme = buildTheme(true);
+
+String? validateAmount(String? input) {
+  final text = input?.trim() ?? '';
+  if (!RegExp(r'^(?:\d+|\d{1,3}(?:\.\d{3})+)$').hasMatch(text)) {
+    return 'Gunakan angka, misalnya 25.000';
+  }
+  final value = text.replaceAll('.', '');
+  if (value.length > 15) return 'Maksimal 15 digit';
+  return int.parse(value) > 0 ? null : 'Nominal harus lebih dari nol';
+}
+
 ThemeData buildTheme(bool dark) {
   final border = dark ? const Color(0xff354843) : line;
   return ThemeData(

@@ -149,17 +149,7 @@ class _TransactionFormState extends State<TransactionForm> {
                 prefixText: 'Rp ',
                 hintText: '25.000',
               ),
-              validator: (s) {
-                final text = s?.trim() ?? '';
-                if (!RegExp(r'^(?:\d+|\d{1,3}(?:\.\d{3})+)$').hasMatch(text)) {
-                  return 'Gunakan angka, misalnya 25.000';
-                }
-                final value = text.replaceAll('.', '');
-                if (value.length > 15) return 'Maksimal 15 digit';
-                return int.parse(value) > 0
-                    ? null
-                    : 'Nominal harus lebih dari nol';
-              },
+              validator: validateAmount,
             ),
             const SizedBox(height: 18),
             DropdownButtonFormField<String>(

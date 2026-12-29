@@ -11,6 +11,7 @@ Future<void> main() async {
   await Hive.initFlutter();
   Hive.registerAdapter(TransactionModelAdapter());
   await Hive.openBox<TransactionModel>('transactions_box');
+  await Hive.openBox<int>('budgets');
   await Hive.openBox<bool>('appearance');
   runApp(const MyApp());
 }
