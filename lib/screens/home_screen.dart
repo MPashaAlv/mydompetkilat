@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../models/transaction_model.dart';
 import '../ui.dart';
+import 'budgets.dart';
 import 'statistics.dart';
 import 'summary.dart';
 import 'transaction_form.dart';
@@ -149,7 +150,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       Hive.box<bool>('appearance').put('dark', !dark),
                 ),
                 if (wide) ...[
-                  for (final item in ['Beranda', 'Statistik'].indexed)
+                  for (final item in [
+                    'Beranda',
+                    'Statistik',
+                    'Anggaran',
+                  ].indexed)
                     TextButton(
                       onPressed: () => navigate(item.$1),
                       style: TextButton.styleFrom(
@@ -188,6 +193,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: Icon(Icons.bar_chart_rounded),
                   label: 'Statistik',
                 ),
+                NavigationDestination(
+                  icon: Icon(Icons.savings_outlined),
+                  selectedIcon: Icon(Icons.savings),
+                  label: 'Anggaran',
+                ),
               ],
             ),
       body: SafeArea(
@@ -196,7 +206,13 @@ class _HomeScreenState extends State<HomeScreen> {
             constraints: const BoxConstraints(maxWidth: 1100),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
-              child: page == 1
+              child: page == 2
+                  ? Budgets(
+                      transactions: box,
+                      hidden: hidden,
+                      toggle: () => setState(() => hidden = !hidden),
+                    )
+                  : page == 1
                   ? Statistics(
                       box: box,
                       hidden: hidden,
@@ -286,6 +302,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                           hidden: hidden,
                                           toggle: () =>
                                               setState(() => hidden = !hidden),
+                                        ),
+                                        BudgetSummary(
+                                          transactions: box,
+                                          hidden: hidden,
+                                          open: () => navigate(2),
                                         ),
                                         const SizedBox(height: 28),
                                         if (wide)

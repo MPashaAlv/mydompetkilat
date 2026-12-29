@@ -12,6 +12,7 @@ void main() {
   setUpAll(() async {
     Hive.registerAdapter(TransactionModelAdapter());
     await Hive.openBox<bool>('appearance', bytes: Uint8List(0));
+    await Hive.openBox<int>('budgets', bytes: Uint8List(0));
     box = await Hive.openBox<TransactionModel>(
       'transactions_box',
       bytes: Uint8List(0),
