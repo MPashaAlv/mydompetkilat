@@ -49,6 +49,53 @@ void main() {
     },
   );
 
+  testWidgets('Filter gabungan, pencarian kategori dan privasi selisih', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 1400);
+    addTearDown(tester.view.reset);
+    final key = await box.add(
+      TransactionModel(
+        id: '2',
+        title: 'Kopi',
+        category: 'Makanan',
+        amount: 15000,
+        date: DateTime(2025, 1, 2),
+        isExpense: true,
+      ),
+    );
+    addTearDown(() => box.delete(key));
+    await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Semua bulan');
+    await tap('Januari 2026');
+    expect(find.text('Kopi'), findsNothing);
+    expect(find.text('1 transaksi • Selisih: Rp 100.000'), findsOneWidget);
+    await tap('Januari 2026');
+    await tap('Januari 2025');
+    expect(find.text('1 transaksi • Selisih: -Rp 15.000'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), ' MAKAN ');
+    await tester.pumpAndSettle();
+    expect(find.text('Kopi'), findsOneWidget);
+    expect(find.text('Rp 85.000'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sembunyikan nominal'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 transaksi • Selisih: Rp ••••••'), findsOneWidget);
+    expect(find.textContaining('15.000'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Pemasukan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Transaksi tidak ditemukan'), findsOneWidget);
+    await tap('Reset filter');
+    expect(find.text('Gaji'), findsOneWidget);
+    expect(find.text('Kopi'), findsOneWidget);
+  });
+
   testWidgets('Saldo, filter dan privasi pada layar kecil dan desktop', (
     tester,
   ) async {
@@ -127,6 +174,19 @@ void main() {
     expect(box.values.last.id, id);
     expect(box.values.last.date.day, 1);
     expect(find.text('Rp 70.000'), findsOneWidget);
+    await tester.tap(find.text('Semua kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Makanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gaji'), findsNothing);
+    await tester.tap(find.text('Semua bulan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Januari 2026'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rp 70.000'), findsOneWidget);
+    await tester.tap(find.text('Reset filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gaji'), findsOneWidget);
     await tester.tap(find.text('Statistik'));
     await tester.pumpAndSettle();
     expect(find.text('Tren 6 bulan'), findsOneWidget);
