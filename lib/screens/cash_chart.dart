@@ -46,19 +46,23 @@ class CashChart extends StatelessWidget {
       (value, m) => max(value, max(m.income, m.expense)),
     );
     final colors = Theme.of(context).colorScheme;
+    final muted = colors.onSurfaceVariant;
     return Container(
       decoration: panel(context),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const SectionHeading(
             'Tren 6 bulan',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            subtitle: 'Perbandingan pemasukan dan pengeluaran',
           ),
           const SizedBox(height: 12),
           if (peak == 0)
-            const Text('Belum ada transaksi dalam periode ini.')
+            Text(
+              'Belum ada transaksi dalam periode ini.',
+              style: TextStyle(color: muted),
+            )
           else ...[
             Wrap(
               spacing: 16,
@@ -67,22 +71,26 @@ class CashChart extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.circle,
-                        size: 10,
-                        color: out ? colors.error : colors.primary,
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: out ? colors.error : colors.primary,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         out ? 'Pengeluaran' : 'Pemasukan',
-                        style: const TextStyle(fontSize: 13),
+                        style: TextStyle(fontSize: 12.5, color: muted),
                       ),
                     ],
                   ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 for (final m in series)
                   Expanded(
@@ -93,7 +101,7 @@ class CashChart extends StatelessWidget {
                       child: Column(
                         children: [
                           SizedBox(
-                            height: 140,
+                            height: 130,
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.end,
@@ -108,17 +116,31 @@ class CashChart extends StatelessWidget {
                                       margin: const EdgeInsets.symmetric(
                                         horizontal: 2,
                                       ),
-                                      width: 22,
+                                      width: 18,
                                       height:
-                                          140 *
+                                          130 *
                                           ((out ? m.expense : m.income) / peak),
                                       decoration: BoxDecoration(
-                                        color: out
-                                            ? colors.error
-                                            : colors.primary,
+                                        gradient: LinearGradient(
+                                          begin: Alignment.bottomCenter,
+                                          end: Alignment.topCenter,
+                                          colors: out
+                                              ? [
+                                                  colors.error.withValues(
+                                                    alpha: .85,
+                                                  ),
+                                                  colors.error,
+                                                ]
+                                              : [
+                                                  colors.primary.withValues(
+                                                    alpha: .65,
+                                                  ),
+                                                  colors.primary,
+                                                ],
+                                        ),
                                         borderRadius:
                                             const BorderRadius.vertical(
-                                              top: Radius.circular(5),
+                                              top: Radius.circular(7),
                                             ),
                                       ),
                                     ),
@@ -126,11 +148,11 @@ class CashChart extends StatelessWidget {
                               ],
                             ),
                           ),
-                          const Divider(height: 1),
                           const SizedBox(height: 8),
                           FittedBox(
                             child: Text(
                               DateFormat.MMM('id_ID').format(m.month),
+                              style: TextStyle(fontSize: 11.5, color: muted),
                             ),
                           ),
                         ],
