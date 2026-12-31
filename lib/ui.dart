@@ -224,7 +224,7 @@ class AppMascot extends StatelessWidget {
         mascotAsset,
         width: size,
         height: size,
-        fit: BoxFit.cover,
+        fit: BoxFit.contain,
         errorBuilder: (context, error, stack) =>
             Icon(Icons.pets_rounded, size: size * .58, color: teal),
       ),
