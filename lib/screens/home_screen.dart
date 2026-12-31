@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/transaction_model.dart';
 import '../ui.dart';
 import 'budgets.dart';
+import 'profile.dart';
 import 'statistics.dart';
 import 'summary.dart';
 import 'transaction_form.dart';
@@ -45,13 +46,22 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> add([TransactionModel? original]) async {
+  Future<void> add([TransactionModel? original, bool? initialExpense]) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 520),
-      builder: (_) => TransactionForm(box: box, original: original),
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      constraints: const BoxConstraints(maxWidth: 540),
+      builder: (_) => TransactionForm(
+        box: box,
+        original: original,
+        initialExpense: initialExpense,
+      ),
     );
     if (saved == true && mounted && original == null) {
       resetFilters();
@@ -93,17 +103,30 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> setDark(bool dark) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await Hive.box<bool>('appearance').put('dark', dark);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 880;
     final colors = Theme.of(context).colorScheme;
     final muted = colors.onSurfaceVariant;
     final dark = colors.brightness == Brightness.dark;
     final button = FilledButton.icon(
       onPressed: add,
-      icon: const Icon(Icons.add),
+      icon: const Icon(Icons.add_rounded),
       label: const Text('Catat transaksi'),
     );
+    const tabs = ['Beranda', 'Statistik', 'Anggaran', 'Profil'];
+    const tabIcons = [
+      (Icons.home_outlined, Icons.home_rounded),
+      (Icons.insert_chart_outlined_rounded, Icons.insert_chart_rounded),
+      (Icons.savings_outlined, Icons.savings_rounded),
+      (Icons.person_outline_rounded, Icons.person_rounded),
+    ];
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 76,
@@ -112,65 +135,93 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Center(
           child: Container(
             constraints: const BoxConstraints(maxWidth: 1100),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: green,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.bolt_rounded,
-                    color: Color(0xffdbff85),
-                    size: 28,
-                  ),
-                ),
+                const AppMascot(size: 44),
                 const SizedBox(width: 10),
-                const Expanded(
-                  child: FittedBox(
-                    alignment: Alignment.centerLeft,
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      'DompetKilat',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.7,
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: RichText(
+                          text: TextSpan(
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 19,
+                              letterSpacing: -.7,
+                              color: dark ? const Color(0xffecfbfc) : ink,
+                            ),
+                            children: [
+                              TextSpan(
+                                text: 'my',
+                                style: TextStyle(color: colors.primary),
+                              ),
+                              const TextSpan(text: 'dompetkilat'),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                      Text(
+                        'Smart Financial Companion',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(
                   tooltip: dark ? 'Mode terang' : 'Mode gelap',
+                  onPressed: () => setDark(!dark),
                   icon: Icon(
-                    dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                    dark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
                   ),
-                  onPressed: () =>
-                      Hive.box<bool>('appearance').put('dark', !dark),
                 ),
                 if (wide) ...[
-                  for (final item in [
-                    'Beranda',
-                    'Statistik',
-                    'Anggaran',
-                  ].indexed)
-                    TextButton(
-                      onPressed: () => navigate(item.$1),
-                      style: TextButton.styleFrom(
-                        backgroundColor: page == item.$1
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : null,
+                  const SizedBox(width: 4),
+                  for (final item in tabs.indexed)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: TextButton(
+                        onPressed: () => navigate(item.$1),
+                        style: TextButton.styleFrom(
+                          foregroundColor: page == item.$1
+                              ? colors.primary
+                              : muted,
+                          backgroundColor: page == item.$1
+                              ? colors.primary.withValues(alpha: .1)
+                              : null,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          item.$2,
+                          style: TextStyle(
+                            fontWeight: page == item.$1
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
                       ),
-                      child: Text(item.$2),
                     ),
-                  const SizedBox(width: 24),
+                  const SizedBox(width: 12),
                   button,
                 ] else
                   IconButton.filled(
                     onPressed: add,
                     tooltip: 'Catat transaksi',
-                    icon: const Icon(Icons.add),
+                    icon: const Icon(Icons.add_rounded),
                   ),
               ],
             ),
@@ -182,22 +233,13 @@ class _HomeScreenState extends State<HomeScreen> {
           : NavigationBar(
               selectedIndex: page,
               onDestinationSelected: navigate,
-              height: 68,
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Beranda',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.bar_chart_rounded),
-                  label: 'Statistik',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.savings_outlined),
-                  selectedIcon: Icon(Icons.savings),
-                  label: 'Anggaran',
-                ),
+              destinations: [
+                for (final item in tabs.indexed)
+                  NavigationDestination(
+                    icon: Icon(tabIcons[item.$1].$1),
+                    selectedIcon: Icon(tabIcons[item.$1].$2),
+                    label: item.$2,
+                  ),
               ],
             ),
       body: SafeArea(
@@ -206,7 +248,15 @@ class _HomeScreenState extends State<HomeScreen> {
             constraints: const BoxConstraints(maxWidth: 1100),
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
-              child: page == 2
+              child: page == 3
+                  ? ProfilePage(
+                      transactions: box,
+                      hidden: hidden,
+                      toggleHidden: () => setState(() => hidden = !hidden),
+                      dark: dark,
+                      setDark: setDark,
+                    )
+                  : page == 2
                   ? Budgets(
                       transactions: box,
                       hidden: hidden,
@@ -219,6 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       toggle: () => setState(() => hidden = !hidden),
                     )
                   : ValueListenableBuilder(
+                      key: const ValueKey('home'),
                       valueListenable: box.listenable(),
                       builder: (context, box, _) {
                         double income = 0, expense = 0, net = 0;
@@ -256,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           controller: search,
                           onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search),
+                            prefixIcon: const Icon(Icons.search_rounded),
                             hintText: 'Cari judul atau kategori',
                             filled: true,
                             fillColor: colors.surface,
@@ -265,17 +316,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ? null
                                 : IconButton(
                                     tooltip: 'Hapus pencarian',
-                                    icon: const Icon(Icons.close),
+                                    icon: const Icon(Icons.close_rounded),
                                     onPressed: () => setState(search.clear),
                                   ),
-                          ),
-                        );
-                        const title = Text(
-                          'Riwayat transaksi',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -.5,
                           ),
                         );
                         return CustomScrollView(
@@ -295,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        SizedBox(height: wide ? 32 : 18),
+                                        SizedBox(height: wide ? 18 : 10),
                                         Summary(
                                           income: income,
                                           expense: expense,
@@ -308,23 +351,31 @@ class _HomeScreenState extends State<HomeScreen> {
                                           hidden: hidden,
                                           open: () => navigate(2),
                                         ),
-                                        const SizedBox(height: 28),
+                                        const SizedBox(height: 18),
+                                        _QuickActions(
+                                          onIncome: () => add(null, false),
+                                          onExpense: () => add(null, true),
+                                          onBudget: () => navigate(2),
+                                        ),
+                                        const SizedBox(height: 22),
                                         if (wide)
-                                          Row(
-                                            children: [
-                                              const Expanded(child: title),
-                                              SizedBox(
-                                                width: 300,
-                                                child: field,
-                                              ),
-                                            ],
+                                          SectionHeading(
+                                            'Riwayat transaksi',
+                                            subtitle: 'Pantau dan kelola semua catatan keuanganmu',
+                                            trailing: SizedBox(
+                                              width: 320,
+                                              child: field,
+                                            ),
                                           )
                                         else ...[
-                                          title,
-                                          const SizedBox(height: 14),
+                                          const SectionHeading(
+                                            'Riwayat transaksi',
+                                            subtitle: 'Pantau dan kelola semua catatan keuanganmu',
+                                          ),
+                                          const SizedBox(height: 12),
                                           field,
                                         ],
-                                        const SizedBox(height: 10),
+                                        const SizedBox(height: 12),
                                         Wrap(
                                           spacing: 8,
                                           children: [
@@ -338,11 +389,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 showCheckmark: false,
                                                 selected: filter == entry.key,
                                                 label: Text(entry.value),
-                                                selectedColor: green,
+                                                selectedColor: colors.primary,
+                                                backgroundColor: colors.surface,
                                                 labelStyle: TextStyle(
                                                   color: filter == entry.key
-                                                      ? Colors.white
+                                                      ? colors.onPrimary
                                                       : colors.onSurface,
+                                                  fontWeight: FontWeight.w600,
                                                 ),
                                                 side: BorderSide(
                                                   color: Theme.of(context)
@@ -361,6 +414,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                           children: [
                                             PopupMenuButton<DateTime>(
                                               tooltip: 'Filter bulan',
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(16),
+                                              ),
                                               onSelected: (value) =>
                                                   setState(() => month = value),
                                               itemBuilder: (_) => [
@@ -378,6 +435,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                               ],
                                               enabled: months.isNotEmpty,
                                               child: Chip(
+                                                shape: const StadiumBorder(),
+                                                backgroundColor: colors.surface,
                                                 avatar: const Icon(
                                                   Icons.calendar_month_outlined,
                                                   size: 18,
@@ -398,6 +457,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                             ),
                                             PopupMenuButton<String>(
                                               tooltip: 'Filter kategori',
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(16),
+                                              ),
                                               onSelected: (value) => setState(
                                                 () => category = value,
                                               ),
@@ -406,10 +469,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     in categories.keys)
                                                   PopupMenuItem(
                                                     value: label,
-                                                    child: Text(label),
+                                                    child: Row(
+                                                      children: [
+                                                        Icon(
+                                                          categories[label],
+                                                          size: 18,
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 10,
+                                                        ),
+                                                        Text(label),
+                                                      ],
+                                                    ),
                                                   ),
                                               ],
                                               child: Chip(
+                                                shape: const StadiumBorder(),
+                                                backgroundColor: colors.surface,
                                                 avatar: const Icon(
                                                   Icons.category_outlined,
                                                   size: 18,
@@ -425,24 +501,40 @@ class _HomeScreenState extends State<HomeScreen> {
                                               ),
                                             ),
                                             if (filtered)
-                                              TextButton(
+                                              TextButton.icon(
                                                 onPressed: resetFilters,
-                                                child: const Text(
+                                                icon: const Icon(
+                                                  Icons.restart_alt_rounded,
+                                                  size: 18,
+                                                ),
+                                                label: const Text(
                                                   'Reset filter',
                                                 ),
                                               ),
                                           ],
                                         ),
                                         if (filtered && matches.isNotEmpty)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
+                                          Container(
+                                            margin: const EdgeInsets.only(
                                               top: 8,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 8,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: colors.primary.withValues(
+                                                alpha: .1,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
                                             ),
                                             child: Text(
                                               '${matches.length} transaksi • Selisih: ${money(net, hidden)}',
                                               style: TextStyle(
-                                                color: muted,
-                                                fontWeight: FontWeight.w600,
+                                                color: colors.primary,
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12.5,
                                               ),
                                             ),
                                           ),
@@ -455,25 +547,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                       decoration: panel(context),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 20,
-                                        vertical: 34,
+                                        vertical: 32,
                                       ),
                                       child: Column(
                                         children: [
-                                          CircleAvatar(
-                                            backgroundColor: const Color(
-                                              0xffe2f6ee,
-                                            ),
-                                            radius: 30,
-                                            child: Icon(
-                                              box.isEmpty
-                                                  ? Icons
-                                                        .account_balance_wallet_outlined
-                                                  : Icons.search_off,
-                                              color: green,
-                                              size: 30,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 14),
+                                          AppMascot(size: 78, showBadge: false),
+                                          const SizedBox(height: 12),
                                           Text(
                                             box.isEmpty
                                                 ? 'Belum ada transaksi'
@@ -481,7 +560,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             textAlign: TextAlign.center,
                                             style: const TextStyle(
                                               fontSize: 18,
-                                              fontWeight: FontWeight.bold,
+                                              fontWeight: FontWeight.w800,
                                             ),
                                           ),
                                           const SizedBox(height: 6),
@@ -506,15 +585,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15.5,
                                         ),
                                       ),
+                                      const SizedBox(height: 2),
                                       Text(
                                         '${tx.category} • ${DateFormat.yMMMd('id_ID').format(tx.date)}',
                                         style: TextStyle(
                                           color: muted,
-                                          fontSize: 13,
+                                          fontSize: 12.5,
                                         ),
                                       ),
                                     ],
@@ -524,8 +604,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: Text(
                                       '${tx.isExpense ? '−' : '+'} ${money(tx.amount, hidden)}',
                                       style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w800,
                                         color: tx.isExpense
                                             ? colors.error
                                             : colors.primary,
@@ -533,19 +613,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                   );
                                   return Container(
-                                    margin: const EdgeInsets.only(bottom: 8),
+                                    margin: const EdgeInsets.only(bottom: 10),
                                     decoration: panel(context),
                                     padding: const EdgeInsets.fromLTRB(
-                                      16,
                                       14,
-                                      4,
-                                      14,
+                                      13,
+                                      2,
+                                      13,
                                     ),
                                     child: Row(
                                       children: [
                                         FlowIcon(
                                           tx.isExpense,
                                           category: tx.category,
+                                          size: 20,
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
@@ -574,6 +655,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                         PopupMenuButton<String>(
                                           tooltip: 'Opsi ${tx.title}',
+                                          icon: Icon(
+                                            Icons.more_vert_rounded,
+                                            color: muted,
+                                          ),
                                           onSelected: (action) =>
                                               action == 'edit'
                                               ? add(tx)
@@ -581,11 +666,29 @@ class _HomeScreenState extends State<HomeScreen> {
                                           itemBuilder: (_) => const [
                                             PopupMenuItem(
                                               value: 'edit',
-                                              child: Text('Edit transaksi'),
+                                              child: Row(
+                                                children: [
+                                                  Icon(
+                                                    Icons.edit_outlined,
+                                                    size: 18,
+                                                  ),
+                                                  SizedBox(width: 10),
+                                                  Text('Edit transaksi'),
+                                                ],
+                                              ),
                                             ),
                                             PopupMenuItem(
                                               value: 'delete',
-                                              child: Text('Hapus transaksi'),
+                                              child: Row(
+                                                children: [
+                                                  Icon(
+                                                    Icons.delete_outline,
+                                                    size: 18,
+                                                  ),
+                                                  SizedBox(width: 10),
+                                                  Text('Hapus transaksi'),
+                                                ],
+                                              ),
                                             ),
                                           ],
                                         ),
@@ -606,6 +709,76 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({
+    required this.onIncome,
+    required this.onExpense,
+    required this.onBudget,
+  });
+  final VoidCallback onIncome, onExpense, onBudget;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final actions = [
+      (Icons.south_west_rounded, 'Tambah masuk', onIncome, green),
+      (Icons.north_east_rounded, 'Tambah keluar', onExpense, coral),
+      (Icons.savings_outlined, 'Lihat anggaran', onBudget, teal),
+    ];
+    return Row(
+      children: [
+        for (final action in actions)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Material(
+                color: colors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: Theme.of(context).dividerColor),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: action.$3,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 4,
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: action.$4.withValues(alpha: .13),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Icon(action.$1, color: action.$4, size: 21),
+                        ),
+                        const SizedBox(height: 7),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            action.$2,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -14,13 +14,17 @@ class Summary extends StatelessWidget {
   final bool hidden;
   final VoidCallback toggle;
 
-  Widget flow(bool out, bool compact) {
+  Widget flow(BuildContext context, bool out, bool compact) {
+    final colors = Theme.of(context).colorScheme;
+    final muted = colors.onSurfaceVariant;
+    final accent = out ? coral : green;
     final labels = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           out ? 'Pengeluaran' : 'Pemasukan',
-          style: const TextStyle(fontSize: 13),
+          style: TextStyle(fontSize: 12.5, color: muted),
         ),
         const SizedBox(height: 4),
         FittedBox(
@@ -28,26 +32,40 @@ class Summary extends StatelessWidget {
           child: Text(
             money(out ? expense : income, hidden),
             style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: compact ? 18 : 22,
+              fontWeight: FontWeight.w800,
+              fontSize: compact ? 17 : 21,
+              color: accent,
+              letterSpacing: -.4,
             ),
           ),
         ),
       ],
     );
+    if (compact) {
+      return Container(
+        decoration: panel(context),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FlowIcon(out, size: 19),
+            const SizedBox(height: 10),
+            labels,
+          ],
+        ),
+      );
+    }
     return Expanded(
-      child: compact
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [FlowIcon(out), const SizedBox(height: 10), labels],
-            )
-          : Row(
-              children: [
-                FlowIcon(out),
-                const SizedBox(width: 14),
-                Expanded(child: labels),
-              ],
-            ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            FlowIcon(out),
+            const SizedBox(width: 14),
+            Expanded(child: labels),
+          ],
+        ),
+      ),
     );
   }
 
@@ -55,141 +73,191 @@ class Summary extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       final compact = c.maxWidth < 800;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final titleColor = dark ? const Color(0xffe8fbfd) : ink;
+      final subColor = dark ? const Color(0xff9ccbd1) : const Color(0xff4f7a82);
       final balance = Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            colors: [Color(0xff004b40), Color(0xff09846c)],
+          borderRadius: BorderRadius.circular(26),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: dark
+                ? const [Color(0xff17444d), Color(0xff0c272e)]
+                : const [Color(0xffd4f5fa), Color(0xfff3fdff)],
           ),
+          border: Border.all(
+            color: dark ? const Color(0xff275b65) : const Color(0xffc4edf4),
+          ),
+          boxShadow: dark
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x14118a99),
+                    blurRadius: 22,
+                    offset: Offset(0, 10),
+                  ),
+                ],
         ),
-        child: CustomPaint(
-          painter: const _Hills(),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(compact ? 20 : 30, 20, 20, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    const Text(
-                      'Total saldo',
-                      style: TextStyle(color: Colors.white, fontSize: 16),
-                    ),
-                    IconButton(
-                      onPressed: toggle,
-                      tooltip: hidden
-                          ? 'Tampilkan nominal'
-                          : 'Sembunyikan nominal',
-                      icon: Icon(
-                        hidden
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        size: 20,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    money(income - expense, hidden),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: compact ? 34 : 44,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -1,
-                    ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: compact ? -26 : -8,
+              bottom: compact ? -32 : -22,
+              child: Container(
+                width: compact ? 135 : 230,
+                height: compact ? 135 : 230,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: (dark ? teal : Colors.white).withValues(
+                    alpha: dark ? .12 : .55,
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Semua transaksi',
-                  style: TextStyle(color: Color(0xffd5f8ed)),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
-      );
-      final totals = Container(
-        decoration: panel(context),
-        padding: EdgeInsets.all(compact ? 16 : 24),
-        child: compact
-            ? Row(
+            Positioned(
+              left: compact ? -38 : 120,
+              top: compact ? -42 : -70,
+              child: Container(
+                width: compact ? 100 : 170,
+                height: compact ? 100 : 170,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: teal.withValues(alpha: dark ? .09 : .08),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                compact ? 18 : 28,
+                compact ? 16 : 24,
+                compact ? 10 : 20,
+                compact ? 18 : 26,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  flow(false, true),
-                  const SizedBox(width: 12),
-                  flow(true, true),
-                ],
-              )
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final out in [false, true]) ...[
-                    if (out) const Divider(height: 32),
-                    Row(children: [flow(out, false)]),
-                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Total saldo',
+                                style: TextStyle(
+                                  color: subColor,
+                                  fontSize: compact ? 13 : 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 34,
+                              ),
+                              onPressed: toggle,
+                              tooltip: hidden
+                                  ? 'Tampilkan nominal'
+                                  : 'Sembunyikan nominal',
+                              icon: Icon(
+                                hidden
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                size: 19,
+                                color: subColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            money(income - expense, hidden),
+                            style: TextStyle(
+                              color: titleColor,
+                              fontSize: compact ? 30 : 42,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                (dark ? const Color(0xff10343b) : Colors.white)
+                                    .withValues(alpha: .8),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            'Semua transaksi',
+                            style: TextStyle(
+                              color: subColor,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: compact ? 4 : 14),
+                  AppMascot(size: compact ? 92 : 140, showBadge: false),
                 ],
               ),
+            ),
+          ],
+        ),
       );
       if (compact) {
-        return Column(children: [balance, const SizedBox(height: 12), totals]);
+        return Column(
+          children: [
+            balance,
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: flow(context, false, true)),
+                const SizedBox(width: 12),
+                Expanded(child: flow(context, true, true)),
+              ],
+            ),
+          ],
+        );
       }
+      final totals = Container(
+        decoration: panel(context),
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final out in [false, true]) ...[
+              if (out) const Divider(height: 26),
+              Row(children: [flow(context, out, false)]),
+            ],
+          ],
+        ),
+      );
       return IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(flex: 3, child: balance),
-            const SizedBox(width: 20),
+            const SizedBox(width: 18),
             Expanded(flex: 2, child: totals),
           ],
         ),
       );
     },
   );
-}
-
-class _Hills extends CustomPainter {
-  const _Hills();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final p = Paint();
-    canvas.drawCircle(
-      Offset(w * .83, h * .37),
-      h * .14,
-      p..color = const Color(0xffffdf91),
-    );
-    for (final (i, color) in [
-      0xff39ab8b,
-      0xff1c9076,
-      0xff0c715e,
-      0xff005347,
-    ].indexed) {
-      final y = h * (.28 + .17 * i);
-      final path = Path()
-        ..moveTo(w, y)
-        ..quadraticBezierTo(w * (.88 - .04 * i), y - 10, w * .73, y + h * .23)
-        ..quadraticBezierTo(w * .55, y + h * .5, w * .24, h + 12)
-        ..lineTo(w, h + 12)
-        ..close();
-      canvas.drawPath(path, p..color = Color(color));
-    }
-    for (final (x, y) in [(.89, .72), (.93, .68), (.96, .73), (.72, .9)]) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(w * x, h * y - 28)
-          ..lineTo(w * x - 9, h * y + 15)
-          ..lineTo(w * x + 9, h * y + 15)
-          ..close(),
-        p,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Hills oldDelegate) => false;
 }
